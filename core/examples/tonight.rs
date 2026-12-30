@@ -7,7 +7,10 @@ use boreas_core::{clouds, time};
 use std::process::Command;
 
 fn get(url: &str) -> Result<String, String> {
-    let o = Command::new("curl").args(["-fsS", "--max-time", "40", "-A", "boreas/0.1.0", url]).output().map_err(|e| e.to_string())?;
+    let o = Command::new("curl")
+        .args(["-fsS", "--max-time", "40", "-A", concat!("boreas/", env!("CARGO_PKG_VERSION")), url])
+        .output()
+        .map_err(|e| e.to_string())?;
     if o.status.success() {
         Ok(String::from_utf8_lossy(&o.stdout).into())
     } else {

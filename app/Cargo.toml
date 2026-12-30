@@ -1,0 +1,18 @@
+[package]
+name = "boreas"
+version = "1.0.0"
+edition = "2021"
+description = "Weather, and whether the northern lights can be seen tonight"
+license = "MPL-2.0"
+
+[dependencies]
+boreas-core = { path = "../core" }
+yggdrasil-conf = { git = "https://github.com/Artifex-Technologies/Yggdrasil", rev = "327870b9394d4a328f246ac3b91347b587cfa960" }
+yggdrasil-ui = { git = "https://github.com/Artifex-Technologies/Yggdrasil", rev = "327870b9394d4a328f246ac3b91347b587cfa960" }
+yggdrasil-weather = { git = "https://github.com/Artifex-Technologies/Yggdrasil", rev = "327870b9394d4a328f246ac3b91347b587cfa960" }
+# eframe's features as packages/yggdrasil-ui/Cargo.toml lists them (no system_fonts, no winit title bars)
+eframe = { version = "0.38.0", default-features = false, features = ["accesskit", "clipboard", "default_fonts", "links", "wayland", "wgpu", "x11"] }
+libc = "0.2"
+
+[dev-dependencies]
+yggdrasil-ui = { git = "https://github.com/Artifex-Technologies/Yggdrasil", rev = "327870b9394d4a328f246ac3b91347b587cfa960", features = ["testing"] }

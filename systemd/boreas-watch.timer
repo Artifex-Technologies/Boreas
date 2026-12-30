@@ -1,0 +1,11 @@
+[Unit]
+Description=Look every 20 minutes whether the northern lights could be seen (Boreas)
+# Off until somebody switches it on, on the page Aurora.
+
+[Timer]
+OnActiveSec=1min
+OnUnitActiveSec=20min
+RandomizedDelaySec=60
+
+[Install]
+WantedBy=timers.target
