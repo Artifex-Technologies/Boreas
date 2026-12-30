@@ -6,11 +6,15 @@ use crate::{along, magnet};
 /// How high above the ground the middle of their curtain is, in Earth radii (200 km; they reach from 100 to 300 and more).
 const HEIGHT: f64 = 200.0 / 6371.0;
 /// From how far they can still be seen, in degrees along the globe: 1000 km with a free view, says NOAA.
-const FARTHEST: f64 = 9.0;
+pub(crate) const FARTHEST: f64 = 9.0;
 /// From this value of OVATION's on there is something to see.
 const SOME: f64 = 10.0;
+/// The ring's outer edge in magnetic latitude at Kp 0, and how much nearer to the equator each step of Kp brings it (NOAA, "Tips on
+/// Viewing the Aurora").
+pub(crate) const EDGE: f64 = 66.0;
+pub(crate) const STEP: f64 = 2.0;
 /// The ring's inner edge in magnetic latitude, about. Whoever is farther in has the lights on the other side.
-const INNER: f64 = 75.0;
+pub(crate) const INNER: f64 = 75.0;
 
 /// Where the lights could stand, seen from a place.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -77,8 +81,13 @@ impl Place {
     /// (NOAA, "Tips on Viewing the Aurora"). An average: a night can differ.
     pub fn by_kp(&self, kp: f64) -> Option<Reach> {
         let here = self.magnetic.abs();
-        let gap = (66.0 - 2.0 * kp - here).max(here - INNER).max(0.0);
+        let gap = (EDGE - STEP * kp - here).max(here - INNER).max(0.0);
         (gap <= FARTHEST).then(|| Reach { height: height(gap), toward: self.toward() })
+    }
+
+    /// The least Kp, in the thirds that it is given in, from which on the lights come near enough. None: not at any.
+    pub fn needs(&self) -> Option<f64> {
+        (0..=27).map(|third| f64::from(third) / 3.0).find(|kp| self.by_kp(*kp).is_some())
     }
 
     /// By OVATION's map, for the time it is made for: the highest place in the sky where it has some.
@@ -153,5 +162,15 @@ mod tests {
         assert_eq!(r(8.0, 338.0), "low in the north");
         assert_eq!(r(8.0, 200.0), "low in the south");
         assert_eq!(r(8.0, 315.0), "low in the northwest");
+    }
+
+    #[test]
+    fn the_kp_that_a_place_needs() {
+        let needs = |lat, lon| Place::new(lat, lon, 2027.0).needs();
+        assert_eq!(needs(69.65, 18.96), Some(0.0), "Tromsø");
+        // Munich is at 43 degrees: 66 - 2 Kp - 43 has to be 9 at the most
+        let munich = needs(48.14, 11.58).unwrap();
+        assert!((6.5..8.0).contains(&munich), "{munich}");
+        assert_eq!(needs(0.0, 0.0), None);
     }
 }

@@ -40,7 +40,7 @@ impl Cover {
 }
 
 /// How much is covered for the eye: high clouds are thin, the lights shine through half of them.
-fn covered(low: f64, middle: f64, high: f64) -> f64 {
+pub(crate) fn covered(low: f64, middle: f64, high: f64) -> f64 {
     let open = |c: f64| 1.0 - c.clamp(0.0, 100.0) / 100.0;
     100.0 * (1.0 - open(low) * open(middle) * open(high / 2.0))
 }

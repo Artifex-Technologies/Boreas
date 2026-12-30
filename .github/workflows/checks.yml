@@ -2,6 +2,7 @@
 name: checks
 on:
   push:
+    branches: [main] # a pull request's branch is tested by pull_request alone, not twice
   pull_request:
 # the token can read the repository and nothing else
 permissions:
@@ -13,7 +14,7 @@ jobs:
       image: archlinux:latest
     steps:
       - name: Tools
-        run: pacman -Syu --noconfirm --needed git rust base-devel
+        run: pacman -Syu --noconfirm --needed git rust base-devel pkgconf wayland libxkbcommon fontconfig dbus mesa
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0, pinned by commit
         with:
           persist-credentials: false
@@ -24,6 +25,8 @@ jobs:
       - name: Test
         run: cargo test --locked --workspace
       - name: Audit
+        # RUSTSEC-2026-0370, 0371 and 0372: zvariant, zbus_names and zvariant_derive were merged into zbus 6 and are no longer
+        # kept as crates of their own (no vulnerability). What egui's screen reader support is built on uses zbus 5.
         run: |
           cargo install cargo-audit --locked
-          ~/.cargo/bin/cargo-audit audit -D warnings
+          ~/.cargo/bin/cargo-audit audit -D warnings --ignore RUSTSEC-2026-0370 --ignore RUSTSEC-2026-0371 --ignore RUSTSEC-2026-0372

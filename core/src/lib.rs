@@ -2,13 +2,18 @@
 //! the answer to one question: can they be seen from here tonight? Nothing here asks the internet: whoever uses it brings the texts
 //! that the addresses in `space` and `clouds` answer with. Times are seconds since 1970, places are degrees.
 
+pub mod chart;
+pub mod cloudmap;
 pub mod clouds;
+pub mod coast;
 pub mod magnet;
+pub mod oval;
 pub mod reach;
 pub mod sky;
 pub mod space;
 pub mod time;
 pub mod tonight;
+pub mod weather;
 
 /// A point `far` degrees along the globe from a place, in the direction `toward` (degrees from north over east).
 pub fn along(lat: f64, lon: f64, toward: f64, far: f64) -> (f64, f64) {

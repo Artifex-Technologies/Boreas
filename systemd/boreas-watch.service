@@ -1,0 +1,9 @@
+[Unit]
+Description=Tell when the northern lights could be seen (Boreas)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/boreas watch
+# Exit 1 means no place is set or a service did not answer; not worth a failed-unit warning.
+SuccessExitStatus=1
+Nice=10

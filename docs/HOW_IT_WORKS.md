@@ -1,7 +1,9 @@
 # How Boreas answers
 
-The code is in `core/`, a library without a window. It never asks the internet itself: whoever uses it brings the texts that the
-addresses in `space.rs` and `clouds.rs` answer with.
+The answer is worked out in `core/`, a library without a window. It never asks the internet itself: whoever uses it brings the texts that
+the addresses in `space.rs`, `clouds.rs` and `weather.rs` answer with. The window is in `app/`. It takes the place, the temperatures and
+the kept answers from [`yggdrasil-weather`](https://github.com/Artifex-Technologies/Yggdrasil/tree/main/packages/weather), the library
+behind the weather in the top bar, so both always show the same numbers.
 
 ## Dark
 
@@ -31,6 +33,36 @@ Observatory the result is within 0.35 degrees of what NASA works out (`magnet.rs
 
 The lights are taken to be 200 km high and visible from up to 1000 km away. From 50 degrees above the horizon they count as overhead, and
 below 20 as low.
+
+## The Kp a place needs
+
+The least Kp at which the rule above brings the lights near enough. The Aurora page draws it as a line across the forecast. Where the lights
+are near enough at any Kp there is no line.
+
+## The weather
+
+- The temperature is the mean of three models (GFS, ECMWF, ICON), weighted by how well each did at your place once the top bar has
+  recorded enough. The pale band around the line, and the pale ends of the bars, reach as far as the models differ.
+- What the sky looks like (clear, fog, snow) is Open-Meteo's own choice of model for now and the next hours. For the ten days it is the
+  middle one of what the three models say.
+- The colors behind the 36 hours are the height of the sun, worked out here, with the clouds over it.
+
+## The notification
+
+The switch on the Aurora page starts `boreas-watch.timer`, which runs `boreas watch` every 20 minutes. It says something when this hour is
+dark, at most 30 % covered, and the lights are near enough, and then nothing more until that night is over. By day it asks nobody, and under
+clouds only for the clouds. It is an ordinary notification: Do Not Disturb keeps it quiet.
+
+## The map
+
+- **The lights:** for "Now" NOAA's OVATION map, for later hours the ring that belongs to the forecast of Kp, with the same edges as above.
+  How strong the ring is drawn is a guess, where it lies is not. Daylight hides it.
+- **The dashed line:** up to here the lights can be seen low in the sky at that Kp. It is the edge of the ring plus the 1000 km.
+- **The clouds:** low, middle, and high ones from Open-Meteo, weighted as above, at 176 points over the map and evenly between them. Small
+  gaps do not show. Open-Meteo counts each point as a call and gives everybody 5000 an hour, so the map asks for new clouds only when it
+  has been moved far and is still again, and seven times an hour at most.
+- **The night:** the height of the sun at every point.
+- **The projection** keeps distances and directions from the middle right, also at a pole (azimuthal equidistant).
 
 ## Known limitations
 

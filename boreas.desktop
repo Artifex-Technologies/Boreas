@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=Weather
+GenericName=Weather and Northern Lights
+Comment=The weather of the coming days, and whether the northern lights can be seen tonight
+Exec=boreas
+Icon=boreas
+Terminal=false
+Categories=Utility;
+Keywords=boreas;forecast;temperature;rain;snow;aurora;northern lights;southern lights;kp;space weather;
+StartupWMClass=boreas
+Actions=aurora;
+
+[Desktop Action aurora]
+Name=Northern Lights Tonight
+Exec=boreas aurora
