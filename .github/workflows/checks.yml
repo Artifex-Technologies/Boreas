@@ -1,0 +1,29 @@
+# Formats, lints, tests and audits Boreas on each push and pull request.
+name: checks
+on:
+  push:
+  pull_request:
+# the token can read the repository and nothing else
+permissions:
+  contents: read
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest
+    steps:
+      - name: Tools
+        run: pacman -Syu --noconfirm --needed git rust base-devel
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0, pinned by commit
+        with:
+          persist-credentials: false
+      - name: Format
+        run: cargo fmt --all --check
+      - name: Lint
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - name: Test
+        run: cargo test --locked --workspace
+      - name: Audit
+        run: |
+          cargo install cargo-audit --locked
+          ~/.cargo/bin/cargo-audit audit -D warnings
