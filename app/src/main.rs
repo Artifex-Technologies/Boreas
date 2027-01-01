@@ -62,7 +62,7 @@ fn ask_for_real(fresh: bool) -> Result<Loaded, String> {
     }
     let place = ask::load_config()?;
     let age = if fresh { 0 } else { ask::PANEL_CACHE_S };
-    Ok(load::load(place, &ask::learned_weights(), &|url| ask::get_cached(url, age), now_epoch()))
+    Ok(load::load(place, &ask::learned_weights(), &|url| load::fetch(url, age), now_epoch()))
 }
 
 /// The clouds of the map, kept until the next hour begins.
@@ -71,7 +71,7 @@ fn clouds_for_real(url: &str) -> Result<String, String> {
     if std::env::var_os("BOREAS_RECORDED").is_some() {
         return load::recorded::area(url);
     }
-    ask::get_cached(url, clock().rem_euclid(3600) as u64)
+    load::fetch(url, clock().rem_euclid(3600) as u64)
 }
 
 fn timer_for_real(set: Option<bool>) -> Option<bool> {
@@ -194,15 +194,15 @@ impl Boreas {
             ui.add_space(60.0);
             ui.vertical_centered(|ui| match &self.fault {
                 Some(e) => {
-                    ui.label(RichText::new("No place yet").size(20.0));
-                    ui.label(RichText::new(e).color(pal.dim));
+                    ui.label(RichText::new("Couldn't find your location").size(20.0));
+                    ui.label(RichText::new(words::sentence(e)).color(pal.dim));
                     ui.add_space(8.0);
-                    if ui.button("Choose a place").clicked() {
+                    if ui.button("Open Settings").clicked() {
                         settings();
                     }
                 }
                 None => {
-                    ui.label(RichText::new("Asking for the weather…").color(pal.dim));
+                    ui.label(RichText::new("Loading the weather…").color(pal.dim));
                 }
             });
             return;
@@ -245,7 +245,7 @@ fn tab(ui: &mut egui::Ui, pal: &Palette, name: &str, on: bool) -> bool {
 
 fn place(ui: &mut egui::Ui, pal: &Palette, name: &str) -> bool {
     let button = egui::Button::new(RichText::new(name).color(pal.dim)).frame(false).truncate();
-    ui.add(button).on_hover_text("Change the place or the units in Settings").clicked()
+    ui.add(button).on_hover_text("Change the location or units in Settings").clicked()
 }
 
 fn sources(ui: &mut egui::Ui, pal: &Palette, page: Page) {
@@ -259,7 +259,7 @@ fn sources(ui: &mut egui::Ui, pal: &Palette, page: Page) {
             ui.label(dim("measured temperature by"));
             ui.hyperlink_to(dim("aviationweather.gov").underline(), "https://aviationweather.gov/");
         } else {
-            ui.label(dim("lights, Kp and solar wind by"));
+            ui.label(dim("lights, Kp, and solar wind by"));
             ui.hyperlink_to(dim("NOAA").underline(), "https://www.swpc.noaa.gov/");
         }
     });
@@ -272,7 +272,7 @@ pub(crate) fn heading(ui: &mut egui::Ui, text: &str) {
 
 pub(crate) fn nothing(ui: &mut egui::Ui, pal: &Palette, what: &str, why: &str) {
     ui.label(what);
-    ui.label(RichText::new(format!("{why} Press F5 to try again.")).color(pal.dim));
+    ui.label(RichText::new(format!("{} Press F5 to try again.", words::sentence(why))).color(pal.dim));
 }
 
 /// Names and what they are, in two columns.
@@ -423,24 +423,60 @@ mod tests {
             w.press(Key::Enter);
             assert_eq!(w.app.page, Page::Aurora);
             w.all_named();
-            assert!(says(&w, "Not tonight: it is too cloudy.") && says(&w, "Dark from") && says(&w, "Solar wind"), "{size:?}");
+            assert!(says(&w, "Not tonight. It's too cloudy.") && says(&w, "Dark from") && says(&w, "Solar wind"), "{size:?}");
             w.tab_to("Map");
             w.press(Key::Enter);
             w.all_named();
-            assert!(says(&w, "Now at Winnipeg: not dark enough"), "{size:?}");
+            assert!(says(&w, "Now in Winnipeg: not dark enough"), "{size:?}");
         }
+    }
+
+    /// No line is cut off in the smallest window, with the longer clock and the longest reasons.
+    #[test]
+    fn every_line_fits_in_the_smallest_window() {
+        let inside = |w: &Window<Boreas>| {
+            for n in w.nodes().filter(|n| n.role() == egui::accesskit::Role::Label) {
+                let right = n.bounds().map_or(0.0, |b| b.x1);
+                assert!(right <= f64::from(SIZES.least[0]), "{right}: {:?}", n.value());
+            }
+        };
+        let clear: Asking =
+            |_| Ok(load::load(load::recorded::place(), &Default::default(), &load::recorded::get_clear, load::recorded::NOW));
+        let silent: Asking =
+            |_| Ok(load::load(load::recorded::place(), &Default::default(), &|_| Err("no answer".into()), load::recorded::NOW));
+        for asking in [recorded as Asking, clear, silent] {
+            for page in [Page::Weather, Page::Aurora, Page::Map] {
+                let mut w = open(page, asking, SIZES.least);
+                w.app.h24 = false;
+                w.rest();
+                inside(&w);
+            }
+        }
+        // near and clear in some hours only, each time as long as it gets
+        let mut w = open(Page::Aurora, clear, SIZES.least);
+        w.app.h24 = false;
+        let (minute, mut t) = w.app.tonight.take().unwrap();
+        let last = t.hours.len() - 1;
+        t.hours.iter_mut().enumerate().for_each(|(i, h)| {
+            h.cover = Some(if i == last { 100.0 } else { 50.0 });
+            h.reach = h.reach.filter(|_| i < last);
+        });
+        w.app.tonight = Some((minute, t));
+        w.rest();
+        assert!(says(&w, "Gaps in the clouds from ") && says(&w, "Lights close enough from "));
+        inside(&w);
     }
 
     #[test]
     fn the_hours_with_the_keyboard() {
         let mut w = open(Page::Weather, recorded, SIZES.usual);
-        w.tab_to("The next hours");
-        assert!(value(&w, "The next hours").starts_with("Today 14:00"), "{}", value(&w, "The next hours"));
+        w.tab_to("Hourly forecast");
+        assert!(value(&w, "Hourly forecast").starts_with("Today 14:00"), "{}", value(&w, "Hourly forecast"));
         w.press(Key::ArrowRight);
         w.press(Key::ArrowRight);
-        assert!(value(&w, "The next hours").starts_with("Today 16:00"));
+        assert!(value(&w, "Hourly forecast").starts_with("Today 16:00"));
         w.press(Key::End);
-        assert!(value(&w, "The next hours").starts_with("Friday 01:00"), "{}", value(&w, "The next hours"));
+        assert!(value(&w, "Hourly forecast").starts_with("Friday 01:00"), "{}", value(&w, "Hourly forecast"));
         let mut w = open(Page::Aurora, recorded, SIZES.usual);
         w.tab_to("Tonight, hour by hour");
         w.press(Key::Home);
@@ -474,13 +510,13 @@ mod tests {
         });
         clouds(&mut w);
         assert_eq!(ASKED.load(Ordering::Relaxed), 1);
-        w.tab_to("Hour of the map");
-        assert_eq!(value(&w, "Hour of the map"), "Now");
+        w.tab_to("Time on the map");
+        assert_eq!(value(&w, "Time on the map"), "Now");
         (0..12).for_each(|_| w.press(Key::ArrowRight));
-        assert_eq!(value(&w, "Hour of the map"), "Tomorrow 02:00");
-        assert!(says(&w, "Tomorrow 02:00 at Winnipeg: the lights") && says(&w, "% clouds."));
+        assert_eq!(value(&w, "Time on the map"), "Tomorrow 02:00");
+        assert!(says(&w, "Tomorrow 02:00 in Winnipeg: lights ") && says(&w, "% cloud cover."));
         // a small move needs no new clouds, a large one does; and back
-        w.tab_to("Map of the lights, the clouds and the night");
+        w.tab_to("Map of the lights, clouds, and night");
         w.press(Key::ArrowUp);
         clouds(&mut w);
         assert_eq!(ASKED.load(Ordering::Relaxed), 1);
@@ -493,8 +529,8 @@ mod tests {
             clouds(&mut w);
         }
         assert_eq!(ASKED.load(Ordering::Relaxed), 7);
-        assert!(says(&w, "often enough for this hour"));
-        w.tab_to("Back to my place");
+        assert!(says(&w, "only a few times an hour"));
+        w.tab_to("Back to your location");
         w.press(Key::Enter);
         assert!(w.app.map.at_home());
         // an answer from an earlier hour (the service is silent) is used, and not asked for again at once
@@ -505,12 +541,12 @@ mod tests {
         });
         clouds(&mut w);
         (0..20).for_each(|_| w.rest());
-        assert!(LATE.load(Ordering::Relaxed) == 1 && !says(&w, "No clouds"));
+        assert!(LATE.load(Ordering::Relaxed) == 1 && !says(&w, "Couldn't load the clouds"));
     }
 
     #[test]
     fn the_switch_for_the_notification() {
-        const NAME: &str = "Tell me when they could be seen";
+        const NAME: &str = "Notify me when I might see the lights";
         let mut w = open(Page::Aurora, recorded, SIZES.usual);
         for _ in 0..200 {
             if says(&w, NAME) {
@@ -538,21 +574,21 @@ mod tests {
             Ok(load::load(r, &Default::default(), &load::recorded::get_clear, load::recorded::NOW))
         };
         let w = open(Page::Aurora, clear, SIZES.usual);
-        assert!(says(&w, "They could be overhead from 01:00, if it stays clear."));
+        assert!(says(&w, "You could see the lights overhead from 01:00. The sky should be clear."));
         assert!(value(&w, "Tonight, hour by hour").starts_with("Tomorrow 01:00"), "{}", value(&w, "Tonight, hour by hour"));
     }
 
     #[test]
     fn without_a_place_and_without_an_answer() {
-        let w = open(Page::Weather, |_| Err("no place".into()), SIZES.usual);
-        assert!(says(&w, "No place yet") && says(&w, "Choose a place"));
+        let w = open(Page::Weather, |_| Err("no location: the time zone isn't set".into()), SIZES.usual);
+        assert!(says(&w, "Couldn't find your location") && says(&w, "No location: the time zone isn't set.") && says(&w, "Open Settings"));
         let silent: Asking = |_| {
             let nobody = |_: &str| Err("nobody answers".to_string());
             Ok(load::load(load::recorded::place(), &Default::default(), &nobody, load::recorded::NOW))
         };
         for page in [Page::Weather, Page::Aurora, Page::Map] {
             let w = open(page, silent, SIZES.least);
-            assert!(says(&w, "nobody answers") && (page == Page::Map || says(&w, "Press F5")), "{page:?}");
+            assert!(says(&w, "Nobody answers.") && (page == Page::Map || says(&w, "Nobody answers. Press F5")), "{page:?}");
         }
     }
 }

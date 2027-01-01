@@ -16,7 +16,7 @@ const RIBBON: f32 = 168.0;
 pub fn page(ui: &mut egui::Ui, pal: &Palette, all: &Loaded, style: Style, now: i64, picked: &mut Option<i64>) {
     let w = match &all.weather {
         Ok(w) => w,
-        Err(e) => return crate::nothing(ui, pal, "The weather could not be loaded.", e),
+        Err(e) => return crate::nothing(ui, pal, "Couldn't load the weather", e),
     };
     top(ui, pal, w, style, now);
     ui.add_space(18.0);
@@ -24,7 +24,7 @@ pub fn page(ui: &mut egui::Ui, pal: &Palette, all: &Loaded, style: Style, now: i
     ui.add_space(18.0);
     match &w.days {
         Ok(d) => days(ui, pal, d, style, now),
-        Err(e) => crate::nothing(ui, pal, "The next ten days could not be loaded.", e),
+        Err(e) => crate::nothing(ui, pal, "Couldn't load the ten-day forecast", e),
     }
 }
 
@@ -34,15 +34,15 @@ fn top(ui: &mut egui::Ui, pal: &Palette, w: &Weather, style: Style, now: i64) {
     let temperature = style.degrees(here.map_or(w.now.temperature, |h| h.mean));
     let mut facts = vec![
         ("Wind", format!("{} from the {}", style.speed(w.now.wind), side(w.now.wind_from))),
-        ("Humidity", format!("{:.0} %", w.now.humidity)),
+        ("Humidity", format!("{:.0}%", w.now.humidity)),
     ];
     if let Some(h) = here {
         let (low, high) = (style.degrees(h.low), style.degrees(h.high));
         let apart = if low == high { format!("All say {low}") } else { format!("{low} to {high}") };
         let sure = match w.agreement {
-            Confidence::High => "they agree",
-            Confidence::Medium => "they differ a little",
-            Confidence::Low => "they disagree",
+            Confidence::High => "fairly certain",
+            Confidence::Medium => "a little uncertain",
+            Confidence::Low => "uncertain",
         };
         facts.push(("Three models", format!("{apart}, {sure}")));
     }
@@ -79,7 +79,7 @@ fn top(ui: &mut egui::Ui, pal: &Palette, w: &Weather, style: Style, now: i64) {
 fn told(h: &Hour, style: Style, now: i64) -> String {
     let (low, high) = (style.degrees(h.low), style.degrees(h.high));
     let apart = if low == high { String::new() } else { format!(" ({low} to {high})") };
-    let chance = h.chance.filter(|c| *c >= 1.0).map_or(String::new(), |c| format!(", {c:.0} % chance of rain or snow"));
+    let chance = h.chance.filter(|c| *c >= 1.0).map_or(String::new(), |c| format!(", {c:.0}% chance of rain or snow"));
     let amount = if h.precipitation >= 0.1 { format!(", {}", style.amount(h.precipitation)) } else { String::new() };
     let words = words(h.code).to_lowercase();
     format!("{} {}: {}{apart}, {words}{chance}{amount}", style.day(h.start, now), style.clock(h.start), style.degrees(h.mean))
@@ -104,7 +104,7 @@ fn ribbon(ui: &mut egui::Ui, pal: &Palette, all: &Loaded, w: &Weather, style: St
     }
     let at = moved.or(under).or(kept);
     let line = told(&hours[at.unwrap_or(0)], style, now);
-    crate::said_as_slider(&resp, "The next hours", &line);
+    crate::said_as_slider(&resp, "Hourly forecast", &line);
 
     let p = ui.painter().with_clip_rect(rect);
     let place = &all.place;
@@ -165,7 +165,7 @@ fn days(ui: &mut egui::Ui, pal: &Palette, all: &[Day], style: Style, now: i64) {
     for d in all {
         let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 36.0), Sense::hover());
         let name = style.day(d.start + 12 * 3600, now);
-        let chance = d.chance.filter(|c| *c >= 5.0).map(|c| format!("{c:.0} %"));
+        let chance = d.chance.filter(|c| *c >= 5.0).map(|c| format!("{c:.0}%"));
         let line = format!(
             "{name}: {}, {} to {}{}{}",
             words(d.code).to_lowercase(),
@@ -210,5 +210,9 @@ fn days(ui: &mut egui::Ui, pal: &Palette, all: &[Day], style: Style, now: i64) {
         }
     }
     ui.add_space(4.0);
-    ui.label(RichText::new("The pale ends of a bar: as far as one of the models goes beyond the mean of all.").color(pal.dim).size(12.5));
+    ui.label(
+        RichText::new("Each bar shows the models' average. The pale ends show their lowest and highest forecasts.")
+            .color(pal.dim)
+            .size(12.5),
+    );
 }

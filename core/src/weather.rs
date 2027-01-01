@@ -90,7 +90,7 @@ pub struct Day {
 }
 
 fn read(text: &str) -> Result<Value, String> {
-    let v: Value = serde_json::from_str(text).map_err(|_| "Open-Meteo's answer about the weather cannot be read".to_string())?;
+    let v: Value = serde_json::from_str(text).map_err(|_| "Open-Meteo didn't send a valid answer".to_string())?;
     match v["reason"].as_str() {
         Some(why) => Err(format!("Open-Meteo: {}", why.chars().take(120).collect::<String>())),
         None => Ok(v),
@@ -125,7 +125,7 @@ pub fn sky(text: &str) -> Result<Sky, String> {
     };
     let hours = h["time"].as_array().into_iter().flatten().enumerate().filter_map(|(i, t)| hour(i, t)).collect();
     let offset = v["utc_offset_seconds"].as_i64().unwrap_or(0);
-    Ok(Sky { offset, now: now().ok_or("Open-Meteo's answer has no weather for now")?, hours })
+    Ok(Sky { offset, now: now().ok_or("Open-Meteo didn't send the current weather")?, hours })
 }
 
 pub fn days(text: &str) -> Result<Vec<Day>, String> {
@@ -149,7 +149,7 @@ pub fn days(text: &str) -> Result<Vec<Day>, String> {
     };
     let all: Vec<Day> = d["time"].as_array().into_iter().flatten().enumerate().filter_map(|(i, t)| day(i, t)).collect();
     if all.is_empty() {
-        return Err("Open-Meteo's answer has no days".into());
+        return Err("Open-Meteo didn't send a daily forecast".into());
     }
     Ok(all)
 }

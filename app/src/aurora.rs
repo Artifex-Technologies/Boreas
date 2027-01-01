@@ -5,6 +5,7 @@ use crate::draw;
 use crate::load::{Lights, Loaded};
 use crate::watch::Switch;
 use crate::words::{side, Style};
+use boreas_core::reach::Reach;
 use boreas_core::sky;
 use boreas_core::space::Kp;
 use boreas_core::tonight::{Answer, Hour, Tonight};
@@ -51,7 +52,7 @@ pub fn page(
         reason(ui, pal, r.holds, &r.text);
     }
     if t.moonlight() {
-        ui.label(RichText::new("The moon is bright: only strong lights show.").color(pal.dim));
+        ui.label(RichText::new("The moon is bright, so you'll only see strong lights.").color(pal.dim));
     }
     alert.row(ui, pal);
     if !t.hours.is_empty() {
@@ -60,10 +61,10 @@ pub fn page(
         hours(ui, pal, &t.hours, at, style, now, picked);
     }
     ui.add_space(18.0);
-    crate::heading(ui, "Kp, how far the lights reach");
+    crate::heading(ui, "Kp index: how far the lights reach");
     match &lights.kp {
         Ok(k) => kp(ui, pal, k, lights.place.needs(), style, now),
-        Err(e) => crate::nothing(ui, pal, "Kp could not be loaded.", e),
+        Err(e) => crate::nothing(ui, pal, "Couldn't load the Kp index", e),
     }
     ui.add_space(18.0);
     crate::heading(ui, "Solar wind");
@@ -71,11 +72,11 @@ pub fn page(
         Some(w) => {
             ui.label(w.means());
             let (n, toward) = (w.north.abs(), if w.north < 0.0 { "south" } else { "north" });
-            let line = format!("{:.0} km/s. Its magnetic field has {:.0} nT, {n:.0} nT of it pointing {toward}.", w.speed, w.field);
+            let line = format!("{:.0} km/s. Magnetic field: {:.0} nT, with {n:.0} nT pointing {toward}.", w.speed, w.field);
             ui.label(RichText::new(line).color(pal.dim));
         }
         None => {
-            ui.label(RichText::new("Not known right now.").color(pal.dim));
+            ui.label(RichText::new("Not available right now.").color(pal.dim));
         }
     }
 }
@@ -90,10 +91,7 @@ fn picture(ui: &mut egui::Ui, pal: &Palette, l: &Lights, t: &Tonight, hour: Opti
     let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), PICTURE), Sense::hover());
     let sentence = t.sentence(&|t| style.clock(t));
     let toward = hour.and_then(|h| h.reach).map_or(l.place.toward(), |r| r.toward);
-    let when = hour.map(|h| {
-        let lights = h.reach.map_or(if h.told { "too far away".into() } else { "not known".into() }, |r| r.words());
-        format!("{} {}: the lights {lights}", style.day(h.start, now), style.clock(h.start))
-    });
+    let when = hour.map(|h| format!("{} {}: {}", style.day(h.start, now), style.clock(h.start), lights(h.reach, h.told)));
     resp.widget_info(|| {
         let more = when.as_ref().map_or(String::new(), |w| format!(" {w}"));
         egui::WidgetInfo::labeled(egui::Role::Label, true, format!("{sentence}{more}"))
@@ -240,15 +238,20 @@ fn reason(ui: &mut egui::Ui, pal: &Palette, holds: Option<bool>, text: &str) {
     });
 }
 
+/// Where the lights stand, for a line about one hour. `told`: whether NOAA says anything about it.
+pub fn lights(reach: Option<Reach>, told: bool) -> String {
+    match reach {
+        Some(r) => format!("lights {}", r.words()),
+        None if told => "lights too far away".into(),
+        None => "no forecast for the lights".into(),
+    }
+}
+
 fn told(h: &Hour, style: Style, now: i64) -> String {
-    let lights = match h.reach {
-        Some(r) => format!("the lights {}", r.words()),
-        None if h.told => "the lights too far away".into(),
-        None => "the lights not known".into(),
-    };
-    let clouds = h.cover.map_or("clouds not known".into(), |c| format!("{c:.0} % clouds"));
+    let lights = lights(h.reach, h.told);
+    let clouds = h.cover.map_or("no cloud forecast".into(), |c| format!("{c:.0}% cloud cover"));
     let kp = h.kp.map_or(String::new(), |k| format!(", Kp {k:.1}"));
-    let moon = if h.moon.bright() { ", a bright moon" } else { "" };
+    let moon = if h.moon.bright() { ", bright moon" } else { "" };
     format!("{} {}: {lights}, {clouds}{kp}{moon}", style.day(h.start, now), style.clock(h.start))
 }
 
@@ -302,16 +305,26 @@ fn hours(ui: &mut egui::Ui, pal: &Palette, all: &[Hour], at: usize, style: Style
     ui.label(RichText::new(line).color(pal.dim));
 }
 
+/// The Kp that the place needs, and when the forecast has it.
+fn when_enough(steps: &[&Kp], needs: Option<f64>, style: Style, now: i64) -> String {
+    match needs {
+        None => "You can't see the lights from here at any Kp.".to_string(),
+        Some(n) if n <= 0.0 => "The lights are close enough here at any Kp.".to_string(),
+        Some(n) => match steps.iter().find(|k| k.kp >= n) {
+            Some(k) if k.start <= now => format!("You need at least Kp {n:.1} here. The forecast is high enough now."),
+            Some(k) => format!(
+                "You need at least Kp {n:.1} here. Next time in the forecast: {} {}.",
+                style.day(k.start, now),
+                style.clock(k.start)
+            ),
+            None => format!("You need at least Kp {n:.1} here. The forecast doesn't reach that."),
+        },
+    }
+}
+
 fn kp(ui: &mut egui::Ui, pal: &Palette, all: &[Kp], needs: Option<f64>, style: Style, now: i64) {
     let steps: Vec<&Kp> = all.iter().filter(|k| k.start + KP_STEP_S > now).collect();
-    let line = match needs {
-        None => "From here the lights cannot be seen at any Kp.".to_string(),
-        Some(n) if n <= 0.0 => "Here the lights are near enough at any Kp.".to_string(),
-        Some(n) => match steps.iter().find(|k| k.kp >= n) {
-            Some(k) => format!("Here it takes Kp {n:.1}. Forecast from {} {} on.", style.day(k.start, now), style.clock(k.start)),
-            None => format!("Here it takes Kp {n:.1}. Not in the forecast."),
-        },
-    };
+    let line = when_enough(&steps, needs, style, now);
     ui.label(RichText::new(&line).color(pal.dim));
     if steps.is_empty() {
         return;
@@ -319,7 +332,7 @@ fn kp(ui: &mut egui::Ui, pal: &Palette, all: &[Kp], needs: Option<f64>, style: S
     let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 132.0), Sense::hover());
     let step = rect.width() / steps.len() as f32;
     let most = steps.iter().map(|k| k.kp).fold(0.0, f64::max);
-    let said = format!("Kp for the next three days, {most:.1} at the most. {line}");
+    let said = format!("Kp index for the next three days, {most:.1} at most. {line}");
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &said));
     let (p, foot, small) = (ui.painter(), rect.bottom() - 22.0, FontId::proportional(12.5));
     let y = |k: f64| foot - (k / 9.0) as f32 * (foot - rect.top() - 14.0);
@@ -347,5 +360,23 @@ fn kp(ui: &mut egui::Ui, pal: &Palette, all: &[Kp], needs: Option<f64>, style: S
     }
     if let Some(n) = needs.filter(|n| *n > 0.0) {
         p.line_segment([pos2(rect.left(), y(n)), pos2(rect.right(), y(n))], Stroke::new(1.0, green(pal)));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn when_the_kp_is_enough() {
+        let style = Style { offset: 0, h24: true, us: false };
+        let now = 1_798_657_500;
+        let step = |i: i64, kp: f64| Kp { start: now - 3600 + i * KP_STEP_S, kp, measured: false };
+        let (low, high) = (step(0, 1.0), step(0, 5.0));
+        let later = step(1, 5.0);
+        let say = |steps: &[&Kp]| when_enough(steps, Some(3.7), style, now);
+        assert_eq!(say(&[&high, &later]), "You need at least Kp 3.7 here. The forecast is high enough now.");
+        assert_eq!(say(&[&low, &later]), "You need at least Kp 3.7 here. Next time in the forecast: Today 21:05.");
+        assert_eq!(say(&[&low]), "You need at least Kp 3.7 here. The forecast doesn't reach that.");
     }
 }

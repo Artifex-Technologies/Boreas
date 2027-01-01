@@ -1,5 +1,5 @@
 [Unit]
-Description=Tell when the northern lights could be seen (Boreas)
+Description=Northern lights notification (Boreas)
 
 [Service]
 Type=oneshot

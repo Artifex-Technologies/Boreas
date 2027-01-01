@@ -16,7 +16,7 @@ const KP_STEP_S: i64 = 3 * 3600;
 const FRESH_S: i64 = 90 * 60;
 
 fn json(text: &str) -> Result<Value, String> {
-    serde_json::from_str(text).map_err(|_| "NOAA's answer cannot be read".to_string())
+    serde_json::from_str(text).map_err(|_| "NOAA didn't send a valid answer".to_string())
 }
 
 /// Three hours and their Kp, from 0 to 9.
@@ -38,7 +38,7 @@ pub fn kp(text: &str) -> Result<Vec<Kp>, String> {
     let mut all: Vec<Kp> = v.as_array().into_iter().flatten().filter_map(step).collect();
     all.sort_by_key(|k| k.start);
     if all.is_empty() {
-        return Err("NOAA's forecast of Kp is empty".into());
+        return Err("NOAA didn't send a Kp forecast".into());
     }
     Ok(all)
 }
@@ -59,7 +59,7 @@ pub struct Ovation {
 impl Ovation {
     pub fn parse(text: &str) -> Result<Ovation, String> {
         let v = json(text)?;
-        let at = v["Forecast Time"].as_str().and_then(parse).ok_or("NOAA's map of the lights has no time")?;
+        let at = v["Forecast Time"].as_str().and_then(parse).ok_or("NOAA's map of the lights doesn't have a time")?;
         let mut cells = vec![0u8; 360 * 181];
         let mut seen = 0;
         for c in v["coordinates"].as_array().into_iter().flatten() {
@@ -69,7 +69,7 @@ impl Ovation {
             }
         }
         if seen < cells.len() {
-            return Err("NOAA's map of the lights is not whole".into());
+            return Err("NOAA's map of the lights is incomplete".into());
         }
         Ok(Ovation { at, cells })
     }
@@ -111,19 +111,21 @@ impl Wind {
         let number = |v: &Value| v.as_f64().filter(|x| x.abs() < 10_000.0);
         match (number(&s["proton_speed"]), number(&f["bt"]), number(&f["bz_gsm"])) {
             (Some(speed), Some(field), Some(north)) => Ok(Wind { speed, field, north }),
-            _ => Err("NOAA's numbers of the solar wind are not whole".into()),
+            _ => Err("NOAA's solar wind data is incomplete".into()),
         }
     }
 
     /// What it means, in a sentence.
     pub fn means(&self) -> &'static str {
         match (self.north, self.speed) {
-            (n, s) if n <= -10.0 && s >= 500.0 => "Its field points strongly south and it is fast: the lights can grow within the hour.",
-            (n, _) if n <= -10.0 => "Its field points strongly south: the lights can grow within the hour.",
-            (n, s) if n <= -5.0 && s >= 500.0 => "Its field points south and it is fast: good for the lights.",
-            (n, _) if n <= -5.0 => "Its field points south: good for the lights.",
-            (n, _) if n >= 5.0 => "Its field points north: the lights stay calm while it does.",
-            (_, s) if s >= 600.0 => "It is fast, but its field does not point south: this can change quickly.",
+            (n, s) if n <= -10.0 && s >= 500.0 => {
+                "It's fast and its magnetic field points strongly south. The lights could get stronger within the hour."
+            }
+            (n, _) if n <= -10.0 => "Its magnetic field points strongly south. The lights could get stronger within the hour.",
+            (n, s) if n <= -5.0 && s >= 500.0 => "It's fast and its magnetic field points south, which is good for the lights.",
+            (n, _) if n <= -5.0 => "Its magnetic field points south, which is good for the lights.",
+            (n, _) if n >= 5.0 => "As long as its magnetic field points north, the lights stay calm.",
+            (_, s) if s >= 600.0 => "It's fast, but its magnetic field doesn't point strongly south. That can change quickly.",
             _ => "Calm.",
         }
     }
@@ -200,7 +202,7 @@ pub(crate) mod tests {
         let w = Wind::parse(speed, field, now).unwrap();
         assert_eq!(w, Wind { speed: 578.0, field: 5.0, north: -4.0 });
         assert_eq!(w.means(), "Calm.");
-        assert!(Wind { north: -12.0, ..w }.means().contains("strongly south and it is fast"));
+        assert!(Wind { north: -12.0, ..w }.means().contains("fast and its magnetic field points strongly south"));
         assert!(Wind { north: 8.0, ..w }.means().contains("stay calm"));
         assert!(Wind::parse(speed, field, now + 3 * 3600).is_err(), "too old");
         assert!(Wind::parse(speed, &field.replace("-4", "null"), now).is_err());

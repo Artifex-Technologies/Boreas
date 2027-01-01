@@ -143,26 +143,25 @@ impl Tonight {
                 let now = from <= self.now;
                 let when = if now { "now".to_string() } else { format!("from {}", clock(from)) };
                 let sky = match (sky, now) {
-                    (Sky::Clear, true) => "and the sky is clear",
-                    (Sky::Clear, false) => "if it stays clear",
-                    (Sky::Gaps, _) => "between clouds",
-                    (Sky::Unknown, _) => "if the sky is clear",
+                    (Sky::Clear, true) => ". The sky is clear.",
+                    (Sky::Clear, false) => ". The sky should be clear.",
+                    (Sky::Gaps, _) => ", between clouds.",
+                    (Sky::Unknown, _) => " if the sky is clear.",
                 };
-                let comma = if (sky, now) == ("and the sky is clear", true) || sky.starts_with("if") { "," } else { "" };
-                format!("They could be {} {when}{comma} {sky}.", reach.words())
+                format!("You could see the lights {} {when}{sky}", reach.words())
             }
-            Answer::NoNight => "Not tonight: it does not get dark enough.".into(),
-            Answer::TooFar => format!("Not tonight: they stay too far {pole}."),
-            Answer::Cloudy => "Not tonight: it is too cloudy.".into(),
-            Answer::NotTogether => "Not tonight: it is cloudy while they are near enough.".into(),
-            Answer::Unknown => "Not known: there is no forecast of the lights right now.".into(),
+            Answer::NoNight => "Not tonight. It doesn't get dark enough.".into(),
+            Answer::TooFar => format!("Not tonight. The lights stay too far {pole}."),
+            Answer::Cloudy => "Not tonight. It's too cloudy.".into(),
+            Answer::NotTogether => "Not tonight. It's cloudy when the lights are close enough.".into(),
+            Answer::Unknown => "There's no forecast for the lights right now.".into(),
         }
     }
 
     /// Dark, clear, near: in this order.
     pub fn reasons(&self, clock: &dyn Fn(i64) -> String) -> [Reason; 3] {
         let reason = |holds: Option<bool>, text: String| Reason { holds, text };
-        // the hours for which something holds, as "21:00 to 02:00", the first row of them
+        // the hours for which something holds, as "from 21:00 to 02:00", the first row of them
         let span = |good: &dyn Fn(&Hour) -> bool| {
             let first = self.hours.iter().position(good)?;
             let last = first + self.hours[first..].iter().take_while(|h| good(h)).count() - 1;
@@ -170,30 +169,30 @@ impl Tonight {
             Some(if whole {
                 "all night".to_string()
             } else {
-                format!("{} to {}", clock(self.hours[first].start), clock(self.hours[last].end))
+                format!("from {} to {}", clock(self.hours[first].start), clock(self.hours[last].end))
             })
         };
         let dark = match self.night {
-            None => reason(Some(false), "The sun stays too close to the horizon".into()),
+            None => reason(Some(false), "The sun doesn't get low enough".into()),
             Some((from, until)) if until - from >= 24 * HOUR => reason(Some(true), "Dark for the next 24 hours".into()),
             Some((from, until)) if from <= self.now => reason(Some(true), format!("Dark until {}", clock(until))),
             Some((from, until)) => reason(Some(true), format!("Dark from {} to {}", clock(from), clock(until))),
         };
         let clear = if self.hours.iter().all(|h| h.cover.is_none()) {
-            reason(None, "The clouds are not known".into())
+            reason(None, "No cloud forecast".into())
         } else if let Some(s) = span(&|h| h.open(CLEAR)) {
-            reason(Some(true), format!("Clear: {s}"))
+            reason(Some(true), format!("Clear {s}"))
         } else if let Some(s) = span(&|h| h.open(GAPS)) {
-            reason(Some(true), format!("Gaps in the clouds: {s}"))
+            reason(Some(true), format!("Gaps in the clouds {s}"))
         } else {
-            reason(Some(false), "Clouds all night".into())
+            reason(Some(false), "Cloudy all night".into())
         };
         let near = if self.hours.iter().all(|h| !h.told) {
-            reason(None, "Where the lights are is not known".into())
+            reason(None, "No forecast for the lights".into())
         } else if let Some(s) = span(&|h| h.reach.is_some()) {
-            reason(Some(true), format!("Near enough: {s}"))
+            reason(Some(true), format!("Lights close enough {s}"))
         } else {
-            reason(Some(false), "Too far away all night".into())
+            reason(Some(false), "Lights too far away all night".into())
         };
         [dark, clear, near]
     }
@@ -241,18 +240,20 @@ mod tests {
         let n = ask(WINNIPEG, Some(&k), Some(&c), now);
         // dark from 18:00 on, at six hours behind Greenwich
         let s = n.sentence(&clock(-6));
-        assert!(s == "They could be overhead from 18:00, if it stays clear.", "{s}");
+        assert!(s == "You could see the lights overhead from 18:00. The sky should be clear.", "{s}");
         let r = n.reasons(&clock(-6));
         assert!(r.iter().all(|r| r.holds == Some(true)));
         assert!(
-            r[0].text.starts_with("Dark from 18:00 to 07:") && r[1].text == "Clear: all night" && r[2].text == "Near enough: all night",
+            r[0].text.starts_with("Dark from 18:00 to 07:")
+                && r[1].text == "Clear all night"
+                && r[2].text == "Lights close enough all night",
             "{r:?}"
         );
         assert!(n.hours.windows(2).all(|w| w[0].end == w[1].start));
         // the same in the middle of the night
         let now = t("2026-12-31T04:10");
         let n = ask(WINNIPEG, Some(&k), Some(&c), now);
-        assert_eq!(n.sentence(&clock(-6)), "They could be overhead now, and the sky is clear.");
+        assert_eq!(n.sentence(&clock(-6)), "You could see the lights overhead now. The sky is clear.");
         assert!(n.reasons(&clock(-6))[0].text.starts_with("Dark until 07:"));
     }
 
@@ -263,12 +264,12 @@ mod tests {
         let (calm, storm) = (kp(now, &[0.0; 9]), kp(now, &[6.0; 9]));
         let say = |at, k: Option<&[Kp]>, c: Option<&[Cover]>| ask(at, k, c, now).sentence(&clock(0));
         let munich = (48.14, 11.58);
-        assert_eq!(say(munich, Some(&calm), Some(&clear)), "Not tonight: they stay too far north.");
-        assert_eq!(say(WINNIPEG, Some(&storm), Some(&cloudy)), "Not tonight: it is too cloudy.");
-        assert_eq!(say(WINNIPEG, None, Some(&clear)), "Not known: there is no forecast of the lights right now.");
-        assert!(say(WINNIPEG, Some(&storm), None).ends_with(", if the sky is clear."));
+        assert_eq!(say(munich, Some(&calm), Some(&clear)), "Not tonight. The lights stay too far north.");
+        assert_eq!(say(WINNIPEG, Some(&storm), Some(&cloudy)), "Not tonight. It's too cloudy.");
+        assert_eq!(say(WINNIPEG, None, Some(&clear)), "There's no forecast for the lights right now.");
+        assert!(say(WINNIPEG, Some(&storm), None).ends_with(" if the sky is clear."));
         let gaps = cover(now, &[(50.0, 50.0); 30]);
-        assert!(say(WINNIPEG, Some(&storm), Some(&gaps)).ends_with(" between clouds."));
+        assert!(say(WINNIPEG, Some(&storm), Some(&gaps)).ends_with(", between clouds."));
         // too far away counts before the clouds do: nobody has to hope for a gap
         assert_eq!(ask(munich, Some(&calm), Some(&cloudy), now).answer, Answer::TooFar);
         let r = ask(WINNIPEG, None, None, now).reasons(&clock(0));
@@ -309,15 +310,18 @@ mod tests {
         let (k, c) = (kp(june, &[9.0; 9]), cover(june, &[(0.0, 0.0); 30]));
         let n = ask((69.65, 18.96), Some(&k), Some(&c), june);
         assert_eq!((n.answer, n.hours.len()), (Answer::NoNight, 0));
-        assert_eq!(n.sentence(&clock(2)), "Not tonight: it does not get dark enough.");
+        assert_eq!(n.sentence(&clock(2)), "Not tonight. It doesn't get dark enough.");
         assert_eq!(n.reasons(&clock(2))[0].holds, Some(false));
         let hobart = (-42.88, 147.33);
-        assert!(ask(hobart, Some(&k), Some(&c), june).sentence(&clock(10)).starts_with("They could be overhead"));
-        assert_eq!(ask(hobart, Some(&kp(june, &[0.0; 9])), Some(&c), june).sentence(&clock(10)), "Not tonight: they stay too far south.");
+        assert!(ask(hobart, Some(&k), Some(&c), june).sentence(&clock(10)).starts_with("You could see the lights overhead"));
+        assert_eq!(
+            ask(hobart, Some(&kp(june, &[0.0; 9])), Some(&c), june).sentence(&clock(10)),
+            "Not tonight. The lights stay too far south."
+        );
         let december = t("2026-12-21T12:00");
         let n = ask((80.0, 100.0), Some(&kp(december, &[2.0; 9])), None, december);
         assert_eq!(n.reasons(&clock(1))[0].text, "Dark for the next 24 hours");
-        assert_eq!(n.sentence(&clock(1)).split(" now").next(), Some("They could be overhead"));
+        assert_eq!(n.sentence(&clock(1)).split(" now").next(), Some("You could see the lights overhead"));
     }
 
     #[test]

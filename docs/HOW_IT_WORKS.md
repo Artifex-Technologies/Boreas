@@ -50,7 +50,7 @@ are near enough at any Kp there is no line.
 ## The notification
 
 The switch on the Aurora page starts `boreas-watch.timer`, which runs `boreas watch` every 20 minutes. It says something when this hour is
-dark, at most 30 % covered, and the lights are near enough, and then nothing more until that night is over. By day it asks nobody, and under
+dark, at most 30 % covered, and the lights are close enough, and then nothing more until that night is over. By day it asks nobody, and under
 clouds only for the clouds. It is an ordinary notification: Do Not Disturb keeps it quiet.
 
 ## The map

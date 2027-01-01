@@ -2,7 +2,7 @@
 name = "boreas-core"
 version = "1.0.0"
 edition = "2021"
-description = "Boreas without its window: the northern and southern lights, and whether they can be seen from a place"
+description = "Boreas without its window: the northern and southern lights, and whether you can see them from a place"
 license = "MPL-2.0"
 
 [dependencies]
