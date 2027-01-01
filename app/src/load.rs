@@ -144,6 +144,7 @@ pub mod recorded {
             detected_at: 0,
             chosen: None,
             kp: Default::default(),
+            warnings: Default::default(),
         }
     }
 

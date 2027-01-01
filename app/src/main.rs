@@ -370,7 +370,7 @@ fn main() -> std::process::ExitCode {
     let window =
         egui::ViewportBuilder::default().with_title("Weather").with_app_id("boreas").with_decorations(false).with_transparent(true);
     let options = eframe::NativeOptions { viewport: SIZES.open(window), ..Default::default() };
-    let done = eframe::run_native(
+    let done = yggdrasil_ui::drawing::run(
         "Weather",
         options,
         Box::new(move |cc| {

@@ -4384,7 +4384,7 @@ checksum = "e450f9b2ed1dff33c94c12589a87338689467b9c4f5d8a5710bd09a847d2c8a7"
 [[package]]
 name = "yggdrasil-conf"
 version = "0.1.0"
-source = "git+https://github.com/Artifex-Technologies/Yggdrasil?rev=327870b9394d4a328f246ac3b91347b587cfa960#327870b9394d4a328f246ac3b91347b587cfa960"
+source = "git+https://github.com/Artifex-Technologies/Yggdrasil?rev=c8c22ac257d15525f3c98a6d4e36200685bc57cc#c8c22ac257d15525f3c98a6d4e36200685bc57cc"
 dependencies = [
  "libc",
 ]
@@ -4392,7 +4392,7 @@ dependencies = [
 [[package]]
 name = "yggdrasil-geolocate"
 version = "0.1.0"
-source = "git+https://github.com/Artifex-Technologies/Yggdrasil?rev=327870b9394d4a328f246ac3b91347b587cfa960#327870b9394d4a328f246ac3b91347b587cfa960"
+source = "git+https://github.com/Artifex-Technologies/Yggdrasil?rev=c8c22ac257d15525f3c98a6d4e36200685bc57cc#c8c22ac257d15525f3c98a6d4e36200685bc57cc"
 dependencies = [
  "serde_json",
  "ureq",
@@ -4401,7 +4401,7 @@ dependencies = [
 [[package]]
 name = "yggdrasil-ui"
 version = "0.1.0"
-source = "git+https://github.com/Artifex-Technologies/Yggdrasil?rev=327870b9394d4a328f246ac3b91347b587cfa960#327870b9394d4a328f246ac3b91347b587cfa960"
+source = "git+https://github.com/Artifex-Technologies/Yggdrasil?rev=c8c22ac257d15525f3c98a6d4e36200685bc57cc#c8c22ac257d15525f3c98a6d4e36200685bc57cc"
 dependencies = [
  "eframe",
  "egui",
@@ -4419,7 +4419,7 @@ dependencies = [
 [[package]]
 name = "yggdrasil-weather"
 version = "0.1.0"
-source = "git+https://github.com/Artifex-Technologies/Yggdrasil?rev=327870b9394d4a328f246ac3b91347b587cfa960#327870b9394d4a328f246ac3b91347b587cfa960"
+source = "git+https://github.com/Artifex-Technologies/Yggdrasil?rev=c8c22ac257d15525f3c98a6d4e36200685bc57cc#c8c22ac257d15525f3c98a6d4e36200685bc57cc"
 dependencies = [
  "serde",
  "serde_json",
@@ -4431,7 +4431,7 @@ dependencies = [
 [[package]]
 name = "yggdrasil-wm"
 version = "0.1.0"
-source = "git+https://github.com/Artifex-Technologies/Yggdrasil?rev=327870b9394d4a328f246ac3b91347b587cfa960#327870b9394d4a328f246ac3b91347b587cfa960"
+source = "git+https://github.com/Artifex-Technologies/Yggdrasil?rev=c8c22ac257d15525f3c98a6d4e36200685bc57cc#c8c22ac257d15525f3c98a6d4e36200685bc57cc"
 dependencies = [
  "yggdrasil-conf",
 ]
