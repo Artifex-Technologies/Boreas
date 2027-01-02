@@ -2,7 +2,7 @@
 //! out here for every second pixel, and only when something changes (coarser while it is being moved); the coasts are lines over them.
 
 use crate::load::Loaded;
-use crate::words::Style;
+use crate::words::{sentence, Style};
 use boreas_core::chart::View;
 use boreas_core::cloudmap::{Area, Clouds, Hour, CALLS, HOURS};
 use boreas_core::coast::{self, Land};
@@ -151,7 +151,7 @@ impl Map {
             return;
         }
         if self.asked.len() >= ASKS {
-            self.fault = Some("The map has asked for clouds often enough for this hour.".into());
+            self.fault = Some("The map can load clouds only a few times an hour. It'll try again later.".into());
             return;
         }
         self.asked.push(now);
@@ -232,7 +232,7 @@ impl Map {
         let name = l.place.name.split(',').next().unwrap_or_default();
         words(&p, here + vec2(10.0, 0.0), Align2::LEFT_CENTER, name, white);
         crate::round_off(ui, rect, pal);
-        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, "Map of the lights, the clouds and the night"));
+        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, "Map of the lights, clouds, and night"));
         ui.ctx().accesskit_node_builder(resp.id, |n| n.set_description(told));
         self.buttons(ui, pal, rect, view);
 
@@ -245,7 +245,7 @@ impl Map {
         let corner = Rect::from_min_size(rect.right_top() + vec2(-46.0, 10.0), vec2(36.0, 118.0));
         ui.painter().rect_filled(corner, 9.0, pal.bg.gamma_multiply(0.88));
         let mut b = ui.new_child(egui::UiBuilder::new().max_rect(corner.shrink(4.0)).layout(egui::Layout::top_down(egui::Align::Center)));
-        for (sign, name, factor) in [("+", "Closer", 0.7), ("−", "Farther", 1.0 / 0.7)] {
+        for (sign, name, factor) in [("+", "Zoom in", 0.7), ("−", "Zoom out", 1.0 / 0.7)] {
             let button = egui::Button::new(RichText::new(sign).size(18.0)).frame(false).min_size(vec2(28.0, 30.0));
             if b.add(button).accessible_name(name).on_hover_text(name).clicked() {
                 self.view = Some(View { half: (view.half * factor).clamp(CLOSEST, WIDEST), ..view });
@@ -253,10 +253,10 @@ impl Map {
             }
         }
         let (r, home) = b.allocate_exact_size(vec2(28.0, 30.0), Sense::click());
-        home.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Back to my place"));
+        home.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Back to your location"));
         // (the sign of the place on the map)
         b.painter().circle(r.center(), 5.0, pal.accent, Stroke::new(2.0, pal.text));
-        if home.on_hover_text("Back to my place").clicked() {
+        if home.on_hover_text("Back to your location").clicked() {
             self.home();
         }
     }
@@ -272,7 +272,7 @@ impl Map {
         }
         let at = |i: usize| start + i as i64 * 3600;
         let name = |i: usize| if i == 0 { "Now".into() } else { format!("{} {}", style.day(at(i), now), style.clock(at(i))) };
-        crate::said_as_slider(&resp, "Hour of the map", &name(self.hour));
+        crate::said_as_slider(&resp, "Time on the map", &name(self.hour));
         let p = ui.painter();
         let white = Color32::from_rgb(240, 243, 250);
         let points: Vec<_> = (0..=HOURS * 2)
@@ -307,16 +307,16 @@ impl Map {
             key(LIGHTS, "Lights");
             key(CLOUD, "Clouds");
             if kp.is_ok() {
-                ui.label(RichText::new("Dashed: up to here they can be seen low in the sky").color(pal.dim));
+                ui.label(RichText::new("The lights could be visible low in the sky up to the dashed line").color(pal.dim));
             }
         });
         if let Err(why) = kp {
-            ui.label(RichText::new(format!("No lights on the map: {why}")).color(pal.dim));
+            ui.label(RichText::new(format!("Couldn't load the forecast for the lights. {}", sentence(why))).color(pal.dim));
         }
         if let Some(why) = self.fault.as_ref() {
-            ui.label(RichText::new(format!("No clouds for this part of the map: {why}")).color(pal.dim));
+            ui.label(RichText::new(format!("Couldn't load the clouds for this part of the map. {}", sentence(why))).color(pal.dim));
         } else if self.coming.is_some() {
-            ui.label(RichText::new("Asking for the clouds…").color(pal.dim));
+            ui.label(RichText::new("Loading the clouds…").color(pal.dim));
         }
     }
 }
@@ -475,7 +475,7 @@ pub fn told(l: &Loaded, clouds: Option<f32>, t: i64, now: i64, first: bool, styl
     let when = if first { "Now".into() } else { format!("{} {}", style.day(t, now), style.clock(t)) };
     let name = l.place.name.split(',').next().unwrap_or_default();
     if !sky::dark(l.place.lat, l.place.lon, t) {
-        return format!("{when} at {name}: not dark enough.");
+        return format!("{when} in {name}: not dark enough.");
     }
     let place = &l.lights.place;
     let kp = l.lights.kp.as_deref().ok().and_then(|k: &[Kp]| space::kp_at(k, t));
@@ -483,13 +483,9 @@ pub fn told(l: &Loaded, clouds: Option<f32>, t: i64, now: i64, first: bool, styl
         Some(m) => Some(place.by_map(m)),
         None => kp.map(|k| place.by_kp(k)),
     };
-    let lights = match reach {
-        Some(Some(r)) => format!("the lights {}", r.words()),
-        Some(None) => "the lights too far away".into(),
-        None => "the lights not known".into(),
-    };
-    let sky = clouds.map_or(String::new(), |c| format!(", {:.0} % clouds", c * 100.0));
-    format!("{when} at {name}: {lights}{sky}.")
+    let lights = crate::aurora::lights(reach.flatten(), reach.is_some());
+    let sky = clouds.map_or(String::new(), |c| format!(", {:.0}% cloud cover", c * 100.0));
+    format!("{when} in {name}: {lights}{sky}.")
 }
 
 impl Map {

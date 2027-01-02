@@ -63,12 +63,26 @@ pub struct Loaded {
     pub lights: Lights,
 }
 
+/// An address' answer from the top bar's kept ones, or asked for; a fault names the service.
+pub fn fetch(url: &str, age: u64) -> Result<String, String> {
+    ask::get_cached(url, age).map_err(|why| unanswered(url, &why))
+}
+
+fn unanswered(url: &str, why: &str) -> String {
+    let service = match url {
+        u if u.contains("noaa.gov") => "NOAA",
+        u if u.contains("open-meteo.com") => "Open-Meteo",
+        _ => "the weather service",
+    };
+    format!("no valid answer from {service} ({why})")
+}
+
 pub fn load(place: Config, weights: &HashMap<String, f64>, get: &Get, now: i64) -> Loaded {
     let seen = Place::new(place.lat, place.lon, time::year(now));
     std::thread::scope(|s| {
         let ask = |url: String| s.spawn(move || get(&url));
         let got =
-            |h: std::thread::ScopedJoinHandle<Result<String, String>>| h.join().unwrap_or_else(|_| Err("it could not be asked".into()));
+            |h: std::thread::ScopedJoinHandle<Result<String, String>>| h.join().unwrap_or_else(|_| Err("the request didn't finish".into()));
         let sky = ask(open_meteo::now_url(place.lat, place.lon));
         let days = ask(open_meteo::days_url(place.lat, place.lon));
         let clouds = ask(clouds::url(place.lat, place.lon, seen.toward()));
@@ -121,7 +135,7 @@ fn whole(
         })
     };
     let coming = || models.iter().filter_map(|h| Some((h, one(h)?))).filter(|(_, h)| h.start + 3600 > now);
-    let agreement = coming().next().ok_or("The forecast has no hours for now.")?.0.confidence;
+    let agreement = coming().next().ok_or("there's no forecast for the current hour")?.0.confidence;
     let measured = asked.station.map(|(s, away)| Measured { station: s.name, away, temperature: s.temp_c });
     Ok(Weather { offset: sky.offset, now: sky.now, hours: coming().map(|(_, h)| h).collect(), agreement, measured, days })
 }
@@ -225,6 +239,14 @@ mod tests {
         let m = w.measured.unwrap();
         assert!(m.station.starts_with("Winnipeg") && m.away < 20.0, "{m:?}");
         assert!(l.lights.kp.is_ok() && l.lights.map.is_some() && l.lights.clouds.is_some() && l.lights.wind.is_some());
+    }
+
+    #[test]
+    fn a_fault_names_the_service() {
+        let why = |url: &str| unanswered(url, "timeout: global");
+        assert_eq!(why(space::KP_URL), "no valid answer from NOAA (timeout: global)");
+        let all = [open_meteo::now_url(50.0, 9.0), openmeteo::ensemble_url(50.0, 9.0, 3)];
+        assert!(all.iter().all(|u| why(u).contains(" from Open-Meteo (")));
     }
 
     #[test]

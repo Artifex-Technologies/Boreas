@@ -14,6 +14,8 @@ use std::sync::mpsc::{channel, Receiver};
 use yggdrasil_weather::ask;
 
 const TIMER: &str = "boreas-watch.timer";
+/// The switch's name.
+const NAME: &str = "Notify me when I might see the lights";
 
 /// What to say, and when this night is over: until then nothing more is said.
 #[derive(Debug, PartialEq)]
@@ -45,7 +47,7 @@ fn look(lat: f64, lon: f64, style: Style, get: &Get, now: i64) -> Result<Option<
     if !open {
         return Ok(None);
     }
-    let moon = if t.moonlight() { " The moon is bright: only strong lights show." } else { "" };
+    let moon = if t.moonlight() { " The moon is bright, so you'll only see strong lights." } else { "" };
     let title = if place.magnetic < 0.0 { "Southern lights" } else { "Northern lights" };
     Ok(Some(Told { title, body: t.sentence(&|t| style.clock(t)) + moon, until }))
 }
@@ -140,11 +142,11 @@ impl Switch {
             ui.add_space(4.0);
             ui.vertical(|ui| {
                 ui.spacing_mut().item_spacing.y = 2.0;
-                ui.label("Tell me when they could be seen");
-                let how = "Once a night at most, when it is dark and clear and they are near enough. Boreas looks every 20 minutes.";
+                ui.label(NAME);
+                let how = "At most once a night, when it's dark and clear and the lights are close enough. Checks every 20 minutes.";
                 ui.label(egui::RichText::new(how).size(13.0).color(pal.dim));
             });
-            s.accessible_name("Tell me when they could be seen").changed()
+            s.accessible_name(NAME).changed()
         });
         if changed.inner {
             self.on = Some(on);
@@ -197,7 +199,7 @@ mod tests {
         let (told, asked) = at(night, 0);
         let told = told.unwrap().unwrap();
         assert_eq!((told.title, asked), ("Northern lights", 3));
-        assert!(told.body.starts_with("They could be ") && told.body.contains(" now, and the sky is clear."), "{}", told.body);
+        assert!(told.body.starts_with("You could see the lights ") && told.body.contains(" now. The sky is clear."), "{}", told.body);
         assert!((night + 3600..night + 12 * 3600).contains(&told.until));
     }
 

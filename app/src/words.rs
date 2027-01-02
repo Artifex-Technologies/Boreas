@@ -55,7 +55,8 @@ impl Style {
     /// "Today", "Tomorrow", "Thursday", and "Next Thursday" when there was one before.
     pub fn day(&self, t: i64, now: i64) -> String {
         match self.date(t) - self.date(now) {
-            0 => "Today".into(),
+            // (three hours of Kp that began before midnight and go on)
+            ..=0 => "Today".into(),
             1 => "Tomorrow".into(),
             2..=6 => self.weekday(t).into(),
             _ => format!("Next {}", self.weekday(t)),
@@ -98,6 +99,14 @@ impl Style {
     }
 }
 
+/// A reason as a sentence of its own: its first letter large, and a period at the end.
+pub fn sentence(why: &str) -> String {
+    let why = why.trim();
+    let first = why.chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or_default();
+    let rest: String = why.chars().skip(1).collect();
+    format!("{first}{rest}{}", if why.ends_with(['.', '!', '?']) { "" } else { "." })
+}
+
 /// "north", "southwest": the side a wind comes from.
 pub fn side(degrees: f64) -> &'static str {
     const SIDES: [&str; 8] = ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"];
@@ -138,6 +147,13 @@ mod tests {
         assert_eq!(THERE.day_short(NOW), "Wed");
         // 23:00 there is the next day in UTC
         assert_eq!(THERE.day(NOW + 9 * 3600, NOW), "Today");
+        assert_eq!(THERE.day(NOW - 24 * 3600, NOW), "Today");
+    }
+
+    #[test]
+    fn reasons_as_sentences() {
+        assert_eq!(sentence("reply has no hourly times"), "Reply has no hourly times.");
+        assert_eq!(sentence("Open-Meteo: Too many requests. "), "Open-Meteo: Too many requests.");
     }
 
     #[test]

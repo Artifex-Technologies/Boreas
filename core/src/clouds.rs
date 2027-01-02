@@ -46,7 +46,7 @@ pub(crate) fn covered(low: f64, middle: f64, high: f64) -> f64 {
 }
 
 pub fn parse(text: &str) -> Result<Vec<Cover>, String> {
-    let bad = || "Open-Meteo's answer about the clouds cannot be read".to_string();
+    let bad = || "Open-Meteo didn't send a valid answer about the clouds".to_string();
     let v: Value = serde_json::from_str(text).map_err(|_| bad())?;
     let of = |point: usize| -> Vec<(i64, f64)> {
         let h = &v[point]["hourly"];

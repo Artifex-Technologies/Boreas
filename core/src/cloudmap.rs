@@ -78,7 +78,7 @@ pub struct Clouds {
 
 impl Clouds {
     pub fn parse(area: Area, text: &str) -> Result<Clouds, String> {
-        let bad = || "Open-Meteo's answer about the clouds cannot be read".to_string();
+        let bad = || "Open-Meteo didn't send a valid answer about the clouds".to_string();
         let v: Value = serde_json::from_str(text).map_err(|_| bad())?;
         if let Some(why) = v["reason"].as_str() {
             return Err(format!("Open-Meteo: {}", why.chars().take(120).collect::<String>()));

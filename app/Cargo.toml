@@ -2,17 +2,17 @@
 name = "boreas"
 version = "1.0.0"
 edition = "2021"
-description = "Weather, and whether the northern lights can be seen tonight"
+description = "Weather, and whether you can see the northern lights tonight"
 license = "MPL-2.0"
 
 [dependencies]
 boreas-core = { path = "../core" }
-yggdrasil-conf = { git = "https://github.com/Artifex-Technologies/Yggdrasil", rev = "c8c22ac257d15525f3c98a6d4e36200685bc57cc" }
-yggdrasil-ui = { git = "https://github.com/Artifex-Technologies/Yggdrasil", rev = "c8c22ac257d15525f3c98a6d4e36200685bc57cc" }
-yggdrasil-weather = { git = "https://github.com/Artifex-Technologies/Yggdrasil", rev = "c8c22ac257d15525f3c98a6d4e36200685bc57cc" }
+yggdrasil-conf = { git = "https://github.com/Artifex-Technologies/Yggdrasil", rev = "82d249ceb9dc40c04788b6efcdad9d21542c6fc2" }
+yggdrasil-ui = { git = "https://github.com/Artifex-Technologies/Yggdrasil", rev = "82d249ceb9dc40c04788b6efcdad9d21542c6fc2" }
+yggdrasil-weather = { git = "https://github.com/Artifex-Technologies/Yggdrasil", rev = "82d249ceb9dc40c04788b6efcdad9d21542c6fc2" }
 # eframe's features as packages/yggdrasil-ui/Cargo.toml lists them (no system_fonts, no winit title bars)
 eframe = { version = "0.38.0", default-features = false, features = ["accesskit", "clipboard", "default_fonts", "links", "wayland", "wgpu", "x11"] }
 libc = "0.2"
 
 [dev-dependencies]
-yggdrasil-ui = { git = "https://github.com/Artifex-Technologies/Yggdrasil", rev = "c8c22ac257d15525f3c98a6d4e36200685bc57cc", features = ["testing"] }
+yggdrasil-ui = { git = "https://github.com/Artifex-Technologies/Yggdrasil", rev = "82d249ceb9dc40c04788b6efcdad9d21542c6fc2", features = ["testing"] }

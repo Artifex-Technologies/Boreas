@@ -2,7 +2,7 @@
 Type=Application
 Name=Weather
 GenericName=Weather and Northern Lights
-Comment=The weather of the coming days, and whether the northern lights can be seen tonight
+Comment=Check the forecast and whether you can see the northern lights tonight
 Exec=boreas
 Icon=boreas
 Terminal=false
@@ -12,5 +12,5 @@ StartupWMClass=boreas
 Actions=aurora;
 
 [Desktop Action aurora]
-Name=Northern Lights Tonight
+Name=Northern lights tonight
 Exec=boreas aurora

@@ -42,7 +42,7 @@ fn main() {
         println!("  {} {}", if r.holds == Some(true) { "+" } else { "-" }, r.text);
     }
     if answer.moonlight() {
-        println!("  The moon is bright: only strong lights show.");
+        println!("  The moon is bright, so you'll only see strong lights.");
     }
     for h in &answer.hours {
         let near = h.reach.map_or("too far".into(), |r| format!("{} ({:.0}°)", r.words(), r.height));

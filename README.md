@@ -20,13 +20,13 @@ for them.
 
 | | |
 | --- | --- |
-| **Can I see them tonight?** | One sentence, and its three reasons: is it dark, is the sky clear, are the lights near enough |
+| **Can I see them tonight?** | One sentence, and its three reasons: is it dark, is the sky clear, are the lights close enough |
 | **Where to look** | The sky toward the pole, with the lights as high as they would stand and the clouds before them |
 | **The night, hour by hour** | How high the lights stand and how much of the sky is covered |
 | **Kp and the solar wind** | Kp for the next days, the Kp that your place needs, and what the solar wind means right now |
 | **The map** | The lights, the clouds, and the night over the land around you, now and for the next 24 hours |
 | **The weather** | Now, the next 36 hours in the colors of the sky, and ten days |
-| **A notification, if you want one** | Once a night at most, when it is dark, clear, and the lights are near enough. Off until you switch it on |
+| **A notification, if you want one** | Once a night at most, when it is dark, clear, and the lights are close enough. Off until you turn it on |
 | **How sure it is** | Three models, and how far they are apart |
 
 ![The Weather page: now, the next 36 hours, and ten days](docs/screenshots/weather.png)
